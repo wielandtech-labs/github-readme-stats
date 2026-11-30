@@ -11,12 +11,14 @@ WORKDIR /app
 
 # Production dependencies only: express is in `dependencies` in this fork
 # (upstream lists it as a devDependency), so jest, eslint and the @actions
-# toolchain stay out of the image.
+# toolchain stay out of the image. The import check fails the build if an
+# upstream sync puts express back under devDependencies.
 # --ignore-scripts skips the husky "prepare" hook (needs git, not wanted in the image).
 # Cache npm downloads on the shared buildkitd PVC so they persist across runs.
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev --ignore-scripts
+    npm ci --omit=dev --ignore-scripts \
+    && node --input-type=module -e "await import('express')"
 
 COPY . .
 
