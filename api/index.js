@@ -1,6 +1,5 @@
 // @ts-check
 
-import { writeFileSync } from "fs";
 import { renderStatsCard } from "../src/cards/stats.js";
 import { guardAccess } from "../src/common/access.js";
 import {
@@ -85,7 +84,6 @@ export default async (req, res) => {
   }
 
   try {
-    writeFileSync("/tmp/throwaway-cache.json", "{}"); // THROWAWAY: proves the read-only smoke test
     const showStats = parseArray(show);
     const stats = await fetchStats(
       username,
