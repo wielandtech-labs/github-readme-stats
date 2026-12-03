@@ -34,6 +34,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The prod tag's stamp is the run time and Flux deploys the newest
+      # stamp, so re-running an old master run would deploy old code to prod.
+      # Fail before anything is pushed when master has moved on in the files
+      # this workflow builds from (wielandtech-labs/w_homelab#2198). Newer
+      # commits that only touch files the trigger's path filter skips don't
+      # count: they start no run of their own, so this one is still master's
+      # latest image. Roll back by pinning a tag in w_homelab (rollback
+      # skill), never by re-running a run.
+      - name: Check master has no newer change to the image
+        if: github.ref == 'refs/heads/master'
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! git fetch --quiet --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master; then
+            echo "::error::Cannot read the head of master from origin; not publishing."
+            exit 1
+          fi
+          head="$(git rev-parse refs/remotes/origin/master)"
+          if [ "$head" = "$SHA" ]; then
+            echo "${SHA} is the head of master."
+            exit 0
+          fi
+          # Same paths as on.push above; keep the two in sync.
+          newer="$(git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)themes/**' ':(exclude,glob)docs/**')"
+          if [ -n "$newer" ]; then
+            echo "Changed since ${SHA}:"
+            echo "$newer"
+            echo "::error::master has moved on from ${SHA} to ${head} in files this image is built from (listed above): re-running an old master run would deploy old code to prod as the newest tag, so this run publishes nothing. To roll back, pin a tag in w_homelab (rollback skill); to redeploy master, re-run master's latest run of this workflow or push a new commit."
+            exit 1
+          fi
+          echo "master has moved on to ${head}, but only in files this workflow skips; ${SHA} is still master's latest image."
+
       - name: Set up Docker Buildx (remote buildkitd)
         uses: docker/setup-buildx-action@v3
         with:
