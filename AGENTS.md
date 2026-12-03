@@ -14,3 +14,8 @@ review app for this fork.
 Deployment manifests: `w_homelab` `clusters/prod/apps/github-readme-stats/`.
 Rollback = revert the HelmRelease image tag there via PR. Do not change the
 CI tag format — Flux ImagePolicies parse it.
+
+A master run fails before it publishes anything if master has since changed files
+this image is built from: the prod stamp is the run time, so re-running an old
+run would deploy old code as the newest tag. Roll back by pinning, never by
+re-running a run (w_homelab#2198).
